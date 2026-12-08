@@ -38,25 +38,25 @@ def process_media(wa_message: str):
         "WhatsApp Message", wa_message,
         ["from", "attach", "content_type", "type", "message_id", "message"], as_dict=True)
     if not row or (row.content_type or "") not in _MEDIA_TYPES or (row.type or "").lower() == "outgoing":
-        return
+        return None
     file_url = row.get("attach")
     if not file_url or not _is_local_file_url(file_url):
-        return  # no/invalid attachment (download failed, or a non-local url we won't trust)
+        return None  # no/invalid attachment (download failed, or a non-local url we won't trust)
     if not frappe.db.get_single_value(_SETTINGS, "media_capture_enabled"):
-        return
+        return None
     if not frappe.db.exists("DocType", "Repair Order"):
-        return
+        return None
     # NOTE: `from` is attacker-controllable (frappe_whatsapp's webhook is unsigned), so a
     # forged sender could target a victim's RO — bounded by the unambiguous-contact match
     # above + the gate. Do not relax without an inbound signature.
     ro = _open_ro_for_phone(row.get("from"))
     if not ro:
-        return
+        return None
     # Claim FIRST on the WhatsApp Message (decoupled, atomic with the attach in this txn).
     marker = f"wa-media:{row.get('message_id')}"
     if frappe.db.exists("Comment", {"reference_doctype": "WhatsApp Message",
                                     "reference_name": wa_message, "content": marker}):
-        return
+        return None
     frappe.set_user("Administrator")
     frappe.get_doc({
         "doctype": "Comment", "comment_type": "Info",

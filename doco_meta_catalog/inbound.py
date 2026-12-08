@@ -7,7 +7,7 @@ DETERMINISTIC_INTAKE_FAILURES = frozenset({"order_receipt_invalid", "intake_iden
 def on_whatsapp_message(doc, method=None):
     """Persist a cart inside its authenticated receipt transaction."""
     if (doc.get("type") or "").lower() == "outgoing":
-        return
+        return None
     if doc.get("content_type") == "order":
         from doco_meta_catalog.orders import intake, intake_unavailable
         from doco_meta_catalog.orders_contract import CartError

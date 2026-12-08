@@ -83,7 +83,7 @@ def _post(event: dict):
     token = s.get_capi_token()
     if not (dataset and token):
         frappe.log_error(title="CAPI not configured", message="missing capi_dataset_id or token")
-        return
+        return None
     body = {"data": [event], "access_token": token}
     tec = (s.get("capi_test_event_code") or "").strip()
     if tec:

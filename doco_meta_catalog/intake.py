@@ -30,20 +30,20 @@ def process_flow(wa_message: str):
         ["from", "flow", "flow_response", "content_type", "type", "message_id", "profile_name"],
         as_dict=True)
     if not row or (row.content_type or "") != "flow" or (row.type or "").lower() == "outgoing":
-        return
+        return None
     if not frappe.db.get_single_value(_SETTINGS, "intake_enabled"):
-        return
+        return None
     if not frappe.db.exists("DocType", "CRM Lead"):
-        return
+        return None
     want_flow = (frappe.db.get_single_value(_SETTINGS, "intake_flow_id") or "").strip()
     if want_flow and (row.get("flow") or "") != want_flow:
-        return  # a different flow — not our intake
+        return None  # a different flow — not our intake
     # Dedup marker lives on the WhatsApp Message (always exists) so the claim is
     # decoupled from the lead and written FIRST — atomic with the lead in this txn.
     marker = f"wa-flow-intake:{row.get('message_id')}"
     if frappe.db.exists("Comment", {"reference_doctype": "WhatsApp Message",
                                     "reference_name": wa_message, "content": marker}):
-        return  # already created
+        return None  # already created
     try:
         resp = json.loads(row.get("flow_response") or "{}")
     except Exception:

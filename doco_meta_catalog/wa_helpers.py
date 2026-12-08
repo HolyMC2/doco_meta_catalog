@@ -249,7 +249,7 @@ def send_menu(to: str, body: str = "¿Cómo te ayudamos? 👇", footer: str | No
 
 def handle_order_message(message, whatsapp_account_name=None, trusted=False):
     """Retired compatibility entry point: no Customer, Sales Order or outbound side effects."""
-    return None
+    return
 
 
 def _find_or_create_customer(phone: str, contact_name: str | None) -> str:
