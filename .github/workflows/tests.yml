@@ -84,3 +84,8 @@ jobs:
 
       - name: Byte-compile the app
         run: python -m compileall -q doco_meta_catalog
+
+      # What the change adds stays free of slop: history in comments, long docstrings, new docs,
+      # swallowed errors. The second command is the check's own tests.
+      - name: Slop — what the change adds
+        run: python scripts/ci/check_slop.py && python -m unittest discover -s scripts/ci -p test_check_slop.py
