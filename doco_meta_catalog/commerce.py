@@ -1,9 +1,4 @@
-"""Catalog adapter for CRM's conversation/outbox and reviewed order broker.
-
-No provider HTTP or delivery retry belongs here. Catalog and account bindings
-are read under locks at queue and dispatch; a default outgoing account is never
-an authority for a customer's existing conversation.
-"""
+"""Catalog adapter for CRM's conversation/outbox and reviewed order broker."""
 
 from __future__ import annotations
 
@@ -238,10 +233,7 @@ def dispatch_reason(intent, account, payload):
 
 
 def bot_product_reason(intent, account, payload):
-    """A customer bot's single product message (crm catalog_commerce.bot_product, frozen by
-    `freeze`): before it goes out, this account's catalog must still be bound and on, and
-    still publish the item. The bot's card text carries its own price; no order or cart is
-    reviewed here, so no price snapshot is pinned."""
+    """A customer bot's single product message (crm catalog_commerce.bot_product, frozen by `freeze`): before it goes out, this account's catalog must still be bound and on, and still publish the item."""
     try:
         settings = _binding(account.name)
         interactive = payload["interactive"]

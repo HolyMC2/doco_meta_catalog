@@ -1,9 +1,3 @@
-"""MA-4 — add ctwa_clid + ctwa_source_id custom fields to WhatsApp Message.
-
-frappe_whatsapp is upstream (baked); we attach the capture target as Custom Fields
-rather than forking. They are read-only and stay empty until something populates the
-inbound referral (frappe_whatsapp drops it today) — the CTWA loop reads them when filled.
-"""
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 

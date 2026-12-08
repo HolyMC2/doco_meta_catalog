@@ -1,8 +1,4 @@
-"""Receipt-backed cart intake and explicit, conversation-authorized ERP draft orders.
-
-The caller owns every transaction. There are no commits, sends, enqueues, automatic
-Customer matches or privilege changes here. Meta Order Log is the sole intake ledger.
-"""
+"""Receipt-backed cart intake and explicit, conversation-authorized ERP draft orders."""
 from __future__ import annotations
 
 import hmac

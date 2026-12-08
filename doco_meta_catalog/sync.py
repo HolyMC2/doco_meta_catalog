@@ -1,36 +1,4 @@
-"""Bridge ERPNext Item -> Meta Commerce Catalog via the Graph API items_batch endpoint.
-
-Source of truth = the storefront's PUBLISHED + SELLABLE view (``doco.docoutils.storefront``),
-so the Facebook / Instagram / WhatsApp catalog matches the live web shop EXACTLY:
-
-  - gate:         ``Item.publish_on_web == 1`` AND not disabled   (NOT ``show_in_website``)
-                  AND in the mirrored shop's scope (catalog scope, hidden items, groups)
-  - price:        ``Item Price.price_list_rate`` in the shop's price list (NOT ``standard_rate``)
-  - availability: live Bin ``actual_qty - reserved_qty`` in the shop's warehouses;
-                  non-stock items (services) always available
-  - image:        public ``/files`` or ``https`` only — never ``/private`` or a signed B2/S3 URL
-                  (Meta scrapes anonymously; a 401 image silently drops the item)
-  - link:         the shop's product page, ``<shop domain>/producto/<code>``; a variant links
-                  to its template's page (the storefront has no page per variant)
-
-Variants are pushed as individual ``retailer_id``s grouped under their template via
-``item_group_id`` (Meta's native variant grouping). Templates (``has_variants=1``) are
-never pushed — their priced variants are.
-
-An item whose price is ambiguous (two current prices, or its own pricing rule) is HELD:
-it is neither updated nor removed on Meta, and the reason is shown to the shop. Only a
-rule that applies to every item stops the whole catalog.
-
-Public hooks (wired from hooks.py):
-    queue_item_sync(doc, method)     Item.on_update
-    queue_item_delete(doc, method)   Item.on_trash
-    full_reconcile()                 scheduled daily (safety net for missed events)
-
-Whitelisted (Desk):
-    sync_all_now()        enqueue a full reconcile
-    sync_item_now(code)   push one item now
-    dry_run()             build the whole payload WITHOUT posting — parity inspection
-"""
+"""Bridge ERPNext Item -> Meta Commerce Catalog via the Graph API items_batch endpoint."""
 
 from __future__ import annotations
 
@@ -55,12 +23,10 @@ _DESC_MAX = 9999
 _BATCH_CHUNK = 1000  # Meta items_batch hard limit ~5000; smaller keeps payload size sane
 
 
-# ---------------- settings ----------------
 
 
 def _get_settings():
-    """Active settings, or None when the master gate is off / no catalog wired.
-    Hooks + workers short-circuit on None → zero side effects when not configured."""
+    """Active settings, or None when the master gate is off / no catalog wired."""
     s = frappe.get_doc(SETTINGS_DOCTYPE)
     if not s.enabled or not s.catalog_id:
         return None
@@ -68,11 +34,7 @@ def _get_settings():
 
 
 def _shop(settings) -> tuple[dict | None, str]:
-    """The web shop this catalog mirrors: (storefront profile or None, public origin).
-
-    The catalog uses the shop's catalog scope, hidden items, price list and warehouses, and
-    links to the shop's own domain. An empty setting picks the only enabled shop; with none
-    or several, the cell defaults apply and links use this site's address."""
+    """The web shop this catalog mirrors: (storefront profile or None, public origin)."""
     name = (settings.get("storefront") or "").strip()
     if not name and frappe.db.exists("DocType", "Storefront Profile"):
         enabled = frappe.get_all("Storefront Profile", filters={"enabled": 1}, pluck="name", limit=2)
@@ -97,9 +59,7 @@ HELD_KINDS = {"duplicate_price", "price_rule"}
 
 
 def _group_overrides(settings) -> dict:
-    """``{item_group: {"condition": .., "google_product_category": ..}}`` from the optional
-    Meta Catalog Category Map child table. Lets a shop map e.g. ``Seminuevos -> refurbished``
-    by DATA, not hardcoded to any vertical. Absent table / pre-migrate -> ``{}`` (defaults)."""
+    """``{item_group: {"condition": .., "google_product_category": ..}}`` from the optional Meta Catalog Category Map child table."""
     out: dict[str, dict] = {}
     for row in settings.get("category_map") or []:
         g = (row.get("item_group") or "").strip()
@@ -114,17 +74,13 @@ def _group_overrides(settings) -> dict:
     return out
 
 
-# ---------------- eligibility (mirror the storefront gate) ----------------
 
 _LEAF_FIELDS = ["name", "item_name", "description", "item_group", "image", "brand", "variant_of", "stock_uom",
                 "default_manufacturer_part_no"]
 
 
 def _eligible_leaves(item_codes: list[str] | None = None, *, lock=False, profile=None) -> list[dict]:
-    """Published, sellable LEAF items (``has_variants=0``) — the same universe the storefront
-    sells. Variant leaves ARE included (each a real sellable Item with its own Bin + Item
-    Price); they group on Meta via ``item_group_id``. Templates are excluded. With a shop
-    ``profile``, only the items that shop's product pages serve."""
+    """Published, sellable LEAF items (``has_variants=0``) — the same universe the storefront sells."""
     filters: dict = {"publish_on_web": 1, "disabled": 0, "has_variants": 0}
     if item_codes is not None:
         if not item_codes:
@@ -153,7 +109,6 @@ def _eligible_leaves(item_codes: list[str] | None = None, *, lock=False, profile
     return leaves
 
 
-# ---------------- variant grouping ----------------
 
 
 def _slug(s: str) -> str:
@@ -161,11 +116,7 @@ def _slug(s: str) -> str:
 
 
 def _variant_meta(leaves: list[dict], settings, *, lock=False) -> dict:
-    """For variant leaves, resolve {code: {template_name, group_val, color}} used to build a clean
-    Meta variant group. `group_val` (e.g. the phone model) splits one ERPNext template into
-    per-model Meta products so a 1000-variant template is not one giant group; `color` becomes the
-    Meta variant option. Both source attributes are CONFIGURABLE (variant_group_attribute /
-    variant_color_attribute) so this stays vertical-neutral — blank → group by template only."""
+    """For variant leaves, resolve {code: {template_name, group_val, color}} used to build a clean Meta variant group."""
     variants = [l for l in leaves if l.get("variant_of")]
     if not variants:
         return {}
@@ -200,7 +151,6 @@ def _variant_meta(leaves: list[dict], settings, *, lock=False) -> dict:
     return out
 
 
-# ---------------- payload mapping ----------------
 
 
 def _availability(level: str) -> str:
@@ -209,12 +159,7 @@ def _availability(level: str) -> str:
 
 
 def _format_price(amount, currency: str) -> str:
-    """Meta items_batch wants price as a STRING carrying the ISO currency, e.g.
-    '2800.00 MXN'. A bare integer + a separate `currency` field is REJECTED by the API
-    (warning 'Unrecognized field: currency') and silently falls back to the catalog's
-    DEFAULT currency — our catalog defaults to USD, so an integer 280000 published as
-    $2,800.00 USD instead of MX$2,800.00 (a ~17x mispricing). The string form pins the
-    currency per item and is independent of the catalog default. Verified 2026-06-26."""
+    """Meta items_batch wants price as a STRING carrying the ISO currency, e.g."""
     return f"{flt(amount):.2f} {currency}"
 
 
@@ -239,14 +184,7 @@ _PROMO_CHUNK = 200  # lines per unsaved order; ERPNext prices a line in ~40 ms
 
 
 def _promotions(ruled: dict, prices: dict, profile, price_list, *, price=True) -> tuple[dict, dict]:
-    """The shop's promotional rate for items an automatic pricing rule touches:
-    ``({code: rate}, {code: hold})``. Same pricing as the web shop's cards
-    (``storefront._cards._priced_lines``: ERPNext's own pricing on an unsaved order, as the
-    guest shopper; writes nothing), so Meta shows the sale the shop shows. An item the rule
-    does not discount for a shopper is absent and keeps its list price. A rule that reads the
-    rest of the order or past sales has no single price per item, and a pricing failure has
-    no trustworthy price: both are held, so Meta keeps its last price. ``price=False`` only
-    finds the holds a rule causes (a preview's counts)."""
+    """The shop's promotional rate for items an automatic pricing rule touches: ``({code: rate}, {code: hold})``."""
     codes = [code for code in ruled if prices.get(code)]
     if not codes:
         return {}, {}
@@ -289,10 +227,7 @@ _PROMO_TTL = 6 * 3600
 
 
 def _promo_key(code, rate, rules, prof) -> str:
-    """Cache key of one item's promotion price. The publication worker rebuilds a batch under
-    row locks just before it posts; the key lets it reuse the price instead of re-running
-    ERPNext pricing there. It holds everything the price is read from: the day, the shop's list
-    and company, the item, its list price and each rule's last change."""
+    """Cache key of one item's promotion price."""
     from doco_meta_catalog.publication_contract import digest
 
     return "meta_catalog_promo:" + digest([
@@ -302,9 +237,7 @@ def _promo_key(code, rate, rules, prof) -> str:
 
 
 def _sale_window(rules: list[dict]) -> str | None:
-    """ISO 8601 interval for Meta ``sale_price_effective_date``: from the latest start to the
-    earliest end of the item's rules, in the site's time zone, so Meta drops the sale on its
-    own when the promotion ends. None (sale stands until the next send) when no rule ends."""
+    """ISO 8601 interval for Meta ``sale_price_effective_date``: from the latest start to the earliest end of the item's rules, in the site's time zone, so Meta drops the sale on its own when the promotion ends."""
     from datetime import datetime, time as clock
     from zoneinfo import ZoneInfo
 
@@ -322,15 +255,7 @@ def _sale_window(rules: list[dict]) -> str | None:
 
 def _build_payloads(item_codes: list[str] | None, settings, *, lock=False,
                     promotions=True) -> tuple[list[dict], list[dict]]:
-    """Build the items_batch ``requests`` array for the eligible items.
-
-    Returns ``(requests, skipped)`` where each ``skipped`` is ``{code, kind, reason}``. An item
-    is skipped (never sent) when it has no selling price or no public image — exactly the cases
-    the storefront would also refuse to sell, so the two surfaces stay identical. Kinds in
-    ``HELD_KINDS`` are price problems on one item: callers keep that item as Meta has it.
-
-    An item on promotion carries the shop's sale price (``sale_price``) next to its list price.
-    ``promotions=False`` skips that pricing (a preview's counts); never send such payloads."""
+    """Build the items_batch ``requests`` array for the eligible items."""
     profile, origin = _shop(settings)
     leaves = _eligible_leaves(item_codes, lock=lock, profile=profile)
     if not leaves:
@@ -411,7 +336,7 @@ def _build_payloads(item_codes: list[str] | None, settings, *, lock=False,
             "image_link": img,
             "brand": it.get("brand") or brand,
             "visibility": ov.get("visibility") or default_visibility,
-            # MA-9: item_group as product_type so Meta Product Sets can auto-curate by group.
+            # MA-9.
             "product_type": it.get("item_group") or "",
         }
         # gtin/mpn: same native sources + edge regex the storefront feed uses, so the two channels
@@ -440,7 +365,6 @@ def _build_payloads(item_codes: list[str] | None, settings, *, lock=False,
     return reqs, skipped
 
 
-# ---------------- durable publication ----------------
 
 
 def _post_items_batch(settings, requests_payload, request_id=None):
@@ -451,12 +375,10 @@ def _post_items_batch(settings, requests_payload, request_id=None):
     return queue(settings, requests_payload, request_id=request_id)
 
 
-# ---------------- doc-event hooks ----------------
 
 
 def _queue_refresh(item_name, doc, method):
-    """Enqueue only. Binding validation and scope belong to the worker, never to the
-    stock/price/order transaction that fired the event."""
+    """Enqueue only. Binding validation and scope belong to the worker, never to the stock/price/order transaction that fired the event."""
     from doco_meta_catalog.publication_contract import digest
 
     settings = _get_settings()
@@ -483,10 +405,7 @@ def _enqueue_refresh(item_name, key, *, request_id=None, rerun=False):
 
 
 def _never_block(handler):
-    """Catalog refresh must not fail the business document that triggered it.
-
-    Database errors still propagate: the transaction is already unusable then.
-    """
+    """Catalog refresh must not fail the business document that triggered it."""
     from functools import wraps
 
     @wraps(handler)
@@ -546,7 +465,6 @@ def queue_document_stock_sync(doc, method=None):
         _queue_refresh(code, doc, method)
 
 
-# ---------------- workers ----------------
 
 
 def push_one(item_name: str, request_id=None, expected_scope=None, refresh_key=None, rerun=False):
@@ -619,7 +537,6 @@ def full_reconcile():
             "removals": len(removed), "held": len(held), "skipped": len(skipped)}
 
 
-# ---------------- whitelisted admin actions ----------------
 
 
 @frappe.whitelist()
@@ -638,10 +555,7 @@ def sync_item_now(item_code: str):
 
 @frappe.whitelist()
 def dry_run(limit: int = 20):
-    """Build the WHOLE catalog payload WITHOUT posting to Meta. Returns the eligible/skipped
-    counts, a sample of the real payloads, and every skipped item with its reason — so the
-    Meta feed can be eyeballed for parity against the live storefront BEFORE a real
-    catalog_id/token is wired. Works even when the master gate is off."""
+    """Build the WHOLE catalog payload WITHOUT posting to Meta."""
     frappe.only_for("System Manager")
     s = frappe.get_doc(SETTINGS_DOCTYPE)  # bypass _get_settings: dry_run needs no catalog/token
     return preview(s, int(limit or 20))

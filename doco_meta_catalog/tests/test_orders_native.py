@@ -1,9 +1,4 @@
-"""Native receipt/cart/ERP contracts on the disposable full application graph.
-
-No network. These tests use actual controllers and permissions, not mocked ERP
-prices, SO insertion or conversation authorization. Cross-process locking proof
-belongs to the isolated concurrency driver; this suite tests replay and stale state.
-"""
+"""Native receipt/cart/ERP contracts on the disposable full application graph."""
 from contextlib import contextmanager
 from unittest.mock import patch
 from uuid import uuid4

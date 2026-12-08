@@ -1,17 +1,3 @@
-"""MA-3 — Meta Conversions API (CAPI) emitter.
-
-Server-side conversion events to a Meta DATASET (Pixel): Purchase from a submitted
-Sales Invoice, Lead from a new CRM Lead. PII is SHA256-hashed per Meta's normalization
-rules; a SEPARATE dataset-scoped token (not the catalog/WhatsApp token) is used. Events
-are deduped by event_id = the source doc name, so a server event can safely co-exist
-with a browser Pixel firing the same conversion.
-
-Emission is async (enqueue_after_commit, off the submit path) and guarded — a CAPI
-outage must never affect invoicing. Gated by Meta Catalog Settings.capi_enabled.
-
-MA-4 upgrades the Purchase action_source to business_messaging when the buyer has a
-captured CTWA click (see ctwa.py).
-"""
 from __future__ import annotations
 
 import hashlib
@@ -31,7 +17,6 @@ def _enabled() -> bool:
     return bool(frappe.db.get_single_value(_SETTINGS, "capi_enabled"))
 
 
-# --- user_data normalization + hashing (Meta spec) -------------------------
 
 def _hash(v) -> str | None:
     """SHA256 of a lowercased, trimmed value (email / name)."""
@@ -40,9 +25,7 @@ def _hash(v) -> str | None:
 
 
 def _hash_phone(v) -> str | None:
-    """SHA256 of the phone in E.164 digits (country code, no +/spaces) — Meta matching
-    REQUIRES the country code, so a bare 10-digit MX national number is prefixed 52, else
-    the hash never matches and CAPI/CTWA attribution is silently lost."""
+    """SHA256 of the phone in E.164 digits (country code, no +/spaces) — Meta matching REQUIRES the country code, so a bare 10-digit MX national number is prefixed 52, else the hash never matches and CAPI/CTWA attribution is silently lost."""
     d = re.sub(r"\D", "", str(v or ""))
     if not d:
         return None
@@ -62,12 +45,10 @@ def _user_data(*, email=None, phone=None, first=None, last=None, ctwa_clid=None)
     return ud
 
 
-# --- emit + transport ------------------------------------------------------
 
 def emit(event_name: str, event_id: str, *, user_data: dict, custom_data: dict | None = None,
          action_source: str = "website", event_time=None, messaging_channel: str | None = None) -> None:
-    """Enqueue ONE CAPI event (after_commit, guarded). No-op unless capi_enabled and
-    the event has at least one user_data match key."""
+    """Enqueue ONE CAPI event (after_commit, guarded)."""
     if not _enabled() or not user_data:
         return
     event = {
@@ -120,7 +101,6 @@ def _post(event: dict):
     return r.json()
 
 
-# --- contact resolution ----------------------------------------------------
 
 def _customer_contact(customer: str | None) -> dict:
     """Best-effort email/phone for a Customer via its primary contact."""
@@ -133,7 +113,6 @@ def _customer_contact(customer: str | None) -> dict:
     return row or {}
 
 
-# --- triggers (wired in hooks.py) ------------------------------------------
 
 def on_sales_invoice_submit(doc, method=None):
     """Sales Invoice on_submit -> CAPI Purchase. action_source from settings."""
@@ -146,9 +125,7 @@ def on_sales_invoice_submit(doc, method=None):
     c = _customer_contact(doc.get("customer"))
     email = doc.get("contact_email") or c.get("email_id")
     phone = doc.get("contact_mobile") or c.get("mobile_no")
-    # MA-4: attribute the Purchase to the click-to-WhatsApp ad when a CTWA click is on
-    # file for this buyer (within the attribution window) — action_source flips to
-    # business_messaging and the raw ctwa_clid rides in user_data.
+    # MA-4.
     click = None
     try:
         from doco_meta_catalog import ctwa
@@ -183,8 +160,7 @@ def on_crm_lead_insert(doc, method=None):
 
 @frappe.whitelist()
 def send_test_event():
-    """Fire a Test event — REFUSES unless capi_test_event_code is set, so it can't leak a
-    real Lead into the production dataset. Watch Events Manager > Test Events."""
+    """Fire a Test event — REFUSES unless capi_test_event_code is set, so it can't leak a real Lead into the production dataset."""
     frappe.only_for("System Manager")
     if not (frappe.db.get_single_value(_SETTINGS, "capi_test_event_code") or "").strip():
         frappe.throw(frappe._("Set a Test Event Code first (else this would send a real event)."))

@@ -1,9 +1,4 @@
-"""Two independent SQL sessions on the explicitly owned disposable site only.
-
-Run LAST after the native suite: this proof deliberately commits fictional
-fixtures and leaves their canonical receipt/cart/SO records for inspection.
-No production/site wildcard, provider calls or background dispatch is allowed.
-"""
+"""Two independent SQL sessions on the explicitly owned disposable site only."""
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 

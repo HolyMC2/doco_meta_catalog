@@ -1,15 +1,3 @@
-"""MA-4 — Click-to-WhatsApp (CTWA) attribution loop.
-
-When a customer clicks a CTWA ad, the FIRST inbound WhatsApp message carries a
-`referral` object with `ctwa_clid`. We store (phone -> ctwa_clid) so that when the
-customer later buys, the Purchase CAPI event (capi.py) is emitted with
-action_source=business_messaging + the ctwa_clid — attributing the sale back to the ad.
-
-CAPTURE STATUS: frappe_whatsapp (baked-only here) DROPS the inbound `referral`, so the
-`ctwa_clid` custom field on WhatsApp Message is not yet populated in production. The loop
-is built + tested; capture activates the moment that field is filled (a small
-frappe_whatsapp webhook change / upstream PR — see on_inbound_message).
-"""
 from __future__ import annotations
 
 import frappe
@@ -22,8 +10,7 @@ _ATTRIBUTION_DAYS = 7
 
 def capture(phone: str | None, ctwa_clid: str | None, *,
             source_id=None, source_type=None, headline=None) -> str | None:
-    """Upsert a CTWA click (dedup on ctwa_clid). Returns the doc name, or None when
-    phone/ctwa_clid is missing."""
+    """Upsert a CTWA click (dedup on ctwa_clid). Returns the doc name, or None when phone/ctwa_clid is missing."""
     if not (phone and ctwa_clid):
         return None
     name = frappe.db.get_value(_DOCTYPE, {"ctwa_clid": ctwa_clid}, "name")
@@ -41,8 +28,7 @@ def capture(phone: str | None, ctwa_clid: str | None, *,
 
 
 def recent_click(phone: str | None, days: int = _ATTRIBUTION_DAYS) -> dict | None:
-    """Most recent CTWA click for a phone within the attribution window, or None.
-    Matches on the last 10 digits so +52 / 52 / 521 variants all resolve."""
+    """Most recent CTWA click for a phone within the attribution window, or None."""
     digits = "".join(ch for ch in str(phone or "") if ch.isdigit())[-10:]
     if len(digits) < 10:
         return None
@@ -64,8 +50,7 @@ def recent_click(phone: str | None, days: int = _ATTRIBUTION_DAYS) -> dict | Non
 
 
 def on_inbound_message(wa_message: str) -> None:
-    """Worker (MA-4 capture): stamp a CTWA click from an inbound WhatsApp Message that
-    carries a ctwa_clid (custom field). Dormant until frappe_whatsapp populates it."""
+    """Worker: stamp a CTWA click from an inbound WhatsApp Message that carries a ctwa_clid (custom field)."""
     if not frappe.db.get_single_value(_SETTINGS, "deeplink_capture_enabled"):
         return  # CTWA capture rides the same attribution gate as deep-link capture
     row = frappe.db.get_value(

@@ -1,14 +1,3 @@
-"""MA-9 — Meta Product Sets (auto-curated catalog collections).
-
-A Product Set is a server-side FILTER over the catalog that Meta surfaces as a
-shoppable collection / dynamic-ad audience. Each Meta Product Set config row maps a
-dimension (item_group -> product_type, brand, availability, or a manual raw filter)
-to a Meta filter; sync_product_sets() creates the set on the catalog (or updates it in
-place via its id) and stores the returned id for idempotency. Reuses the catalog token.
-
-product_type is set on each item by sync._build_payloads (= the item_group), so the
-item_group dimension actually has something to match.
-"""
 from __future__ import annotations
 
 import json
@@ -38,8 +27,7 @@ def build_filter(dimension: str, value: str) -> dict:
 
 
 def _sync_one(row, settings) -> str | None:
-    """Create or update one Meta Product Set. POST to the catalog creates; POST to the
-    set id updates in place. Returns the set id."""
+    """Create or update one Meta Product Set."""
     assert_outbound_allowed()
     filt = build_filter(row.dimension, row.value)
     root = settings.get_graph_root()
@@ -87,9 +75,7 @@ def sync_product_sets():
 
 @frappe.whitelist()
 def autoseed(by_brand: int = 1, by_group: int = 0, limit: int = 25):
-    """Convenience: create config rows (no Meta push) from the catalog's distinct brands
-    and/or item_groups, plus a standard 'Disponibles' availability set. Run
-    sync_product_sets() afterward. Idempotent on set_name."""
+    """Convenience: create config rows (no Meta push) from the catalog's distinct brands and/or item_groups, plus a standard 'Disponibles' availability set."""
     frappe.only_for("System Manager")
     s = sync._get_settings()
     if not s:

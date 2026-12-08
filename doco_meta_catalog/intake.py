@@ -1,16 +1,3 @@
-"""MA-11 — endpoint-free WhatsApp Flow repair-intake -> fcrm CRM Lead.
-
-frappe_whatsapp persists a completed Flow as a WhatsApp Message (content_type='flow')
-with the full responses in `flow_response`. We pick it off async and create a CRM Lead
-from the responses, so a repair intake collected inside WhatsApp lands in the fcrm inbox
-for a human to triage/convert. Endpoint-free = no data-exchange server; the flow JSON is
-static and the data arrives via the webhook.
-
-The flow is authored + published via frappe_whatsapp's WhatsApp Flow doctype (Marco). A
-sample repair-intake flow collects: nombre, telefono, modelo, falla. Field names are
-matched leniently (Spanish/English synonyms); unmapped answers are kept in a timeline
-Comment. Gated by Meta Catalog Settings.intake_enabled (+ optional intake_flow_id).
-"""
 from __future__ import annotations
 
 import json

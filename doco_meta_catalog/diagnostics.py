@@ -117,12 +117,7 @@ def manual_check():
 
 
 def daily_check():
-    """Scheduled read of what Meta shows. GETs only.
-
-    Every day stores the summary the management page reads. Per-item rows are history
-    that is never deleted, so they are stored weekly (Sunday) and on manual checks: a daily
-    copy of a 3,000-item catalog would add about a million rows a year. Mirror sites carry
-    the live catalog binding and skip the scheduled read."""
+    """Scheduled read of what Meta shows. GETs only."""
     settings = sync._get_settings()
     if not settings or frappe.conf.get("meta_catalog_block_outbound"):
         return

@@ -1,9 +1,4 @@
-"""Native catalog eligibility. Real Item/Item Price/Settings; no provider effects.
-
-Run only on an isolated full-graph site with ERPNext, Doco, CRM and WhatsApp.
-CatalogFixture has no tests: the CRM SQL suite reuses setup without inheriting
-or rerunning unrelated test suites. Transaction commits and HTTP are blocked.
-"""
+"""Native catalog eligibility. Real Item/Item Price/Settings; no provider effects."""
 
 import json
 import time

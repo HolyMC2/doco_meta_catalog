@@ -1,11 +1,4 @@
-"""Unit tests for the Item -> Meta Commerce Catalog payload mapping.
-
-These are PURE mapping tests: the storefront source-of-truth helpers (price / stock / image)
-and the eligible-leaf query are monkeypatched with synthetic data, so the tests run with no
-DB fixtures and assert ONLY that ``_build_payloads`` maps a Frappe Item into the correct Meta
-items_batch payload — the four parity fixes (publish gate, Item Price, Bin stock, image guard)
-plus variant grouping and the category/condition override.
-"""
+"""Unit tests for the Item -> Meta Commerce Catalog payload mapping."""
 
 import unittest
 from unittest.mock import MagicMock, patch
@@ -53,12 +46,7 @@ SHOP = "https://shop.example.com"
 
 def _run(leaves, prices, levels, settings, image_pass=True, vmeta=None, gtins=None, held=None,
          ruled=None, sales=None, cross_line=False, cache=None, promotions=True):
-    """Drive _build_payloads with patched storefront helpers. ``image_pass`` simulates the
-    storefront image guard: True → echo the raw path (public), False → None (private/signed).
-    ``vmeta`` overrides the variant-metadata resolver (default {} → group by template).
-    ``held`` is the quote's per-item price holds, ``ruled`` its items with a pricing rule;
-    ``sales`` is what the shop's order pricing returns for them (None = it failed). ``cache``
-    stands in for the promotion cache. The shop is pinned to no profile + SHOP."""
+    """Drive _build_payloads with patched storefront helpers."""
     cache = {} if cache is None else cache
     with patch.object(sync, "_shop", return_value=(None, SHOP)), \
          patch.object(sync, "_eligible_leaves", return_value=leaves), \
@@ -359,7 +347,6 @@ class TestPromotions(unittest.TestCase):
         funda = next(r["data"] for r in reqs if r["data"]["id"] == "FUNDA")
         self.assertEqual(funda["price"], "150.00 MXN")
         self.assertEqual(funda["sale_price"], "75.00 MXN")
-        # Mazatlán is UTC-7 all year: Meta ends the sale at the rule's last minute.
         self.assertEqual(funda["sale_price_effective_date"], "2026-11-14T00:00-07:00/2026-11-30T23:59-07:00")
         cable = next(r["data"] for r in reqs if r["data"]["id"] == "CABLE")
         self.assertNotIn("sale_price", cable)
@@ -444,8 +431,7 @@ class TestPromotions(unittest.TestCase):
 
 
 class TestOutboundGuard(unittest.TestCase):
-    """``meta_catalog_block_outbound``: a mirror site restored from prod carries the
-    LIVE catalog_id + token, so the guard must refuse BEFORE any bytes reach Meta."""
+    """``meta_catalog_block_outbound``: a mirror site restored from prod carries the LIVE catalog_id + token, so the guard must refuse BEFORE any bytes reach Meta."""
 
     def test_flag_set_raises(self):
         from doco_meta_catalog import utils

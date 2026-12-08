@@ -1,7 +1,4 @@
-"""Run the actual stock hooks without a bench, SQL, Redis or provider access.
-
-Only import dependencies are doubled; the queue/commit boundary executes sync.py.
-"""
+"""Run the actual stock hooks without a bench, SQL, Redis or provider access."""
 
 import importlib.util
 from pathlib import Path

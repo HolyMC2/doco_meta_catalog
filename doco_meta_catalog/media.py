@@ -1,12 +1,3 @@
-"""MA-12 — inbound WhatsApp media -> Repair Order attachment.
-
-frappe_whatsapp downloads inbound media and attaches it to the WhatsApp Message (the
-`attach` field is the File url). We pick off image/video messages and re-attach the same
-file to the sender's OPEN Repair Order (e.g. a cracked-screen photo before drop-off), so
-the technician sees it on the RO. Cross-app by doctype NAME only (no taller import); a
-no-op when taller isn't installed or the sender has no open RO. Gated by
-Meta Catalog Settings.media_capture_enabled.
-"""
 from __future__ import annotations
 
 import re
@@ -20,9 +11,7 @@ _CLOSED = ("Entregado", "Cancelado")
 
 
 def _open_ro_for_phone(phone: str | None) -> str | None:
-    """Most recent OPEN Repair Order whose client Contact matches the phone (last 10
-    digits). None if taller absent / no contact / AMBIGUOUS contact (>1 match — don't
-    attach a stranger's photo to the wrong customer) / no open RO."""
+    """Most recent OPEN Repair Order whose client Contact matches the phone (last 10 digits)."""
     digits = re.sub(r"\D", "", str(phone or ""))[-10:]
     if len(digits) < 10:
         return None
@@ -44,8 +33,7 @@ def _is_local_file_url(url: str) -> bool:
 
 
 def process_media(wa_message: str):
-    """Worker: attach an inbound photo/video to the sender's open RO. Idempotent per
-    message_id via a Comment marker."""
+    """Worker: attach an inbound photo/video to the sender's open RO. Idempotent per message_id via a Comment marker."""
     row = frappe.db.get_value(
         "WhatsApp Message", wa_message,
         ["from", "attach", "content_type", "type", "message_id", "message"], as_dict=True)

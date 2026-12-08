@@ -1,22 +1,11 @@
-"""Catalog intake from authenticated, durable WhatsApp receipts.
-
-The owning frappe_whatsapp receiver verifies the envelope and account before
-consuming one durable atom. Order review is local work in that same transaction;
-no sends, automatic customer matching or ERP order creation occur on ingestion.
-Old elevated menu/Flow/media/referral jobs are retired until their respective
-native CRM recipes carry explicit account, identity and conversation authority.
-"""
+"""Catalog intake from authenticated, durable WhatsApp receipts."""
 
 from __future__ import annotations
 
 DETERMINISTIC_INTAKE_FAILURES = frozenset({"order_receipt_invalid", "intake_identity_conflict"})
 
 def on_whatsapp_message(doc, method=None):
-    """Persist a cart inside its authenticated receipt transaction.
-
-    Legacy menu, Flow, referral and media handlers cannot carry native broker
-    authority. They stay inactive until a governed CRM recipe owns the action.
-    """
+    """Persist a cart inside its authenticated receipt transaction."""
     if (doc.get("type") or "").lower() == "outgoing":
         return
     if doc.get("content_type") == "order":

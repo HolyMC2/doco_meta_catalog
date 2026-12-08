@@ -15,12 +15,7 @@ def catalog_currency(settings):
 
 
 def _rule_hits(codes, day, *, lock=False):
-    """Active automatic selling rules that can change a price of these items:
-    (rules that apply to every item, {code: rules that apply to that item}).
-
-    A promotion on unrelated items must not block the whole catalog. Transaction-wide
-    or unrecognised rules, and rules with no rows, still apply to everything.
-    """
+    """Active automatic selling rules that can change a price of these items: (rules that apply to every item, {code: rules that apply to that item})."""
     if not codes:
         return [], {}
     rules = frappe.db.get_values(
@@ -80,20 +75,7 @@ def _rule_hits(codes, day, *, lock=False):
 
 
 def quote(codes, settings, *, lock=False, price_list=None, hold=False):
-    """One current generic Item Price in the configured list, stock UOM and currency.
-
-    Automatic rules can depend on party, quantity and company. A generic catalog
-    cannot assert that price. Surface a blocker instead of silently dropping a
-    discount or running the storefront's throwaway Sales Order/rollback helper.
-    Reviewed orders must show their separate native ERP quote before creation.
-
-    ``hold=True`` (catalog publication) keeps one item's price problem from stopping
-    the whole catalog: an item with duplicate current prices comes back in ``held`` with
-    the reason, and gets no rate. An item with its own pricing rule keeps its list rate
-    and comes back in ``ruled`` ({code: [{name, valid_from, valid_upto, modified}]}): the caller
-    prices the promotion the way the shop does. Rules that apply to every item still
-    stop everything. Orders keep the strict default.
-    """
+    """One current generic Item Price in the configured list, stock UOM and currency."""
     day = today()
     everywhere, per_item = _rule_hits(codes, day, lock=lock)
     if everywhere or (per_item and not hold):

@@ -1,9 +1,4 @@
-"""Tests for the outbound WhatsApp send guard (authorization + rate limit + E.164 validation).
-
-The senders are @frappe.whitelist() and reachable by any Desk login; these tests pin that every
-send is gated (role check runs FIRST, before any account lookup or network call) and that bad
-recipient numbers are rejected.
-"""
+"""Tests for the outbound WhatsApp send guard (authorization + rate limit + E.164 validation)."""
 
 import unittest
 from unittest.mock import patch

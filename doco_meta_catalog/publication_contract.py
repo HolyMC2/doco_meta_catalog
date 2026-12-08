@@ -92,12 +92,7 @@ def accepted(body):
 
 
 def batch_result(body, handle):
-    """Preserve provider status; an unknown response cannot mean processed.
-
-    The SDK exposes status as a string, not an enum. Only the known `finished`
-    spelling completes polling; all other nonempty values stay pending.
-    Processed means batch work ended, NOT review approval or read-back parity.
-    """
+    """Preserve provider status; an unknown response cannot mean processed."""
     rows = body.get("data") if isinstance(body, dict) else None
     if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
         raise ValueError("batch_status_invalid")

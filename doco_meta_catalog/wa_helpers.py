@@ -1,15 +1,4 @@
-"""WhatsApp Cloud API helpers for catalog messages + cart-order ingestion.
-
-Outbound:
-    send_catalog_message(to, body)                       single tappable button -> entire catalog
-    send_product_message(to, retailer_id, body, footer)  one product card
-    send_product_list(to, sections, body, header, footer) multi-section product list (up to 30 items)
-
-Inbound (called from a router in webhook.py):
-    handle_order_message(msg, account) -> "Sales Order" name  (creates draft SO from cart payload)
-
-Legacy outbound endpoints fail closed; catalog delivery uses the CRM conversation outbox.
-"""
+"""WhatsApp Cloud API helpers for catalog messages + cart-order ingestion."""
 
 from __future__ import annotations
 
@@ -35,10 +24,7 @@ _SEND_ROLES = ["System Manager", "Sales User"]
 
 
 def _guard_send(to: str | None = None) -> None:
-    """Authorize + rate-limit + validate recipient for EVERY outbound WhatsApp send.
-    The WABA number is a verified business asset — only real operators may send from it,
-    never faster than the bucket. SECURITY: do not weaken/remove; these senders are
-    @frappe.whitelist() and are otherwise reachable by any low-privilege Desk login."""
+    """Authorize + rate-limit + validate recipient for EVERY outbound WhatsApp send."""
     frappe.only_for(_SEND_ROLES)
     _sf._rate_limit("wa_send", limit=30, window_sec=60)
     if to is not None and not _E164.match(str(to or "").strip()):
@@ -46,8 +32,7 @@ def _guard_send(to: str | None = None) -> None:
 
 
 def _canon_phone(p: str) -> str:
-    """Digits-only canonical E.164 ('+<digits>') so the same number stored as '+52155…' or
-    '52155…' resolves to one Customer — reduces duplicate-customer forking on inbound orders."""
+    """Digits-only canonical E.164 ('+<digits>') so the same number stored as '+52155…' or '52155…' resolves to one Customer — reduces duplicate-customer forking on inbound orders."""
     d = re.sub(r"\D", "", p or "")
     return ("+" + d) if d else ""
 
@@ -69,12 +54,7 @@ def _outgoing_account():
 
 
 def _post_message(account, payload):
-    """Compatibility endpoint: the old account-default transport is retired.
-
-    A phone number alone is insufficient authority to send. Existing callers
-    must supply a canonical conversation, ownership generation and request id
-    to crm.api.catalog_commerce.queue_catalog (or the native text composer).
-    """
+    """Compatibility endpoint: the old account-default transport is retired."""
     assert_outbound_allowed()
     frappe.throw(
         _("Open the customer's CRM conversation to send this message with its current owner and account."),
@@ -134,10 +114,7 @@ def send_product_list(
     header: str = "Productos",
     footer: str | None = None,
 ):
-    """Multi-section interactive product list. sections is a list of dicts:
-        [{"title": "Accesorios", "product_items": ["IT-CABLE-USBC", "IT-CARG-30W"]}, ...]
-    Max 10 sections, 30 total products across sections.
-    """
+    """Multi-section interactive product list."""
     _guard_send(to)
     if isinstance(sections, str):
         sections = json.loads(sections)
@@ -167,9 +144,7 @@ def send_product_list(
 
 @frappe.whitelist()
 def send_cta_url(to: str, body: str, url: str, button_text: str = "Pagar", footer: str | None = None):
-    """Interactive CTA-URL button — e.g. push the Mercado Pago checkout link (MX has no native Meta
-    checkout, so the sale completes off-Meta). Free inside the 24h window. Role/rate/E.164-gated like
-    the catalog senders. [roadmap MA-2]"""
+    """Interactive CTA-URL button — e.g."""
     _guard_send(to)
     if not str(url or "").startswith("https://"):
         frappe.throw(_("CTA URL must be an https:// link"))
@@ -199,8 +174,7 @@ MENU_PAY = "doco:pay"
 
 @frappe.whitelist()
 def send_reply_buttons(to: str, body: str, buttons: list | str, header: str | None = None, footer: str | None = None):
-    """Up to 3 quick-reply buttons. `buttons` = [{"id": "...", "title": "..."}] (title <=20).
-    The tapped reply comes back inbound as a `button` message whose body is the button id."""
+    """Up to 3 quick-reply buttons."""
     _guard_send(to)
     if isinstance(buttons, str):
         buttons = json.loads(buttons)
@@ -220,9 +194,7 @@ def send_reply_buttons(to: str, body: str, buttons: list | str, header: str | No
 @frappe.whitelist()
 def send_list_menu(to: str, body: str, sections: list | str, button_text: str = "Menú",
                    header: str | None = None, footer: str | None = None):
-    """Text list menu (<=10 rows total). `sections` = [{"title": "...",
-    "rows": [{"id": "...", "title": "...", "description": "..."}]}]. The chosen row
-    comes back inbound as a `button` message whose body is the row id."""
+    """Text list menu (<=10 rows total)."""
     _guard_send(to)
     if isinstance(sections, str):
         sections = json.loads(sections)
@@ -252,8 +224,7 @@ def send_list_menu(to: str, body: str, sections: list | str, button_text: str = 
 
 @frappe.whitelist()
 def send_menu(to: str, body: str = "¿Cómo te ayudamos? 👇", footer: str | None = None):
-    """The standard inbound menu: Catálogo · Pedir · Pagar (namespaced ids routed in
-    inbound.py). A convenience over send_reply_buttons for the built-in flow."""
+    """The standard inbound menu: Catálogo · Pedir · Pagar (namespaced ids routed in inbound.py)."""
     return send_reply_buttons(
         to, body,
         buttons=[
@@ -265,8 +236,6 @@ def send_menu(to: str, body: str = "¿Cómo te ayudamos? 👇", footer: str | No
     )
 
 
-# ---------------- inbound cart / order (security-critical) ----------------
-#
 # REACHABILITY CONTRACT: builds a Sales Order + Customer with ignore_permissions, so it must run
 # ONLY from the trusted inbound path — the `WhatsApp Message` after_insert doc-event in
 # doco_meta_catalog.inbound (frappe_whatsapp already received + persisted the inbound order on the

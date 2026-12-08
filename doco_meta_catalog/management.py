@@ -1,8 +1,4 @@
-"""Desk management for the Meta catalog: «is it working, and what needs me?» in one call.
-
-Reads only. Every action the page offers goes through the existing workers
-(full reconcile, item refresh, diagnostics job); nothing here talks to Meta.
-"""
+"""Desk management for the Meta catalog: «is it working, and what needs me?» in one call."""
 
 from __future__ import annotations
 
@@ -47,7 +43,6 @@ def _reason(code: str | None) -> str:
     }.get(code or "", code or "")
 
 
-# ---------------- reads ----------------
 
 
 def _preview(settings, refresh=False) -> dict:
@@ -169,10 +164,7 @@ def overview(refresh=0):
 
 
 def _todo(settings, data) -> list[dict]:
-    """Ordered list of what needs the shop's attention, each with the action that fixes it.
-
-    level: red = nothing reaches shoppers until fixed; orange = some products are affected;
-    blue = worth knowing. An empty list means the catalog is in order."""
+    """Ordered list of what needs the shop's attention, each with the action that fixes it."""
     out = []
     s, preview, meta, pubs = data["settings"], data["preview"], data["meta"], data["publications"]
 
@@ -367,7 +359,6 @@ def _item_meta(settings, item_code):
     }
 
 
-# ---------------- actions ----------------
 
 
 @frappe.whitelist(methods=["POST"])

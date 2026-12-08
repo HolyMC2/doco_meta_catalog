@@ -2,11 +2,7 @@
 
 
 def ensure_catalog_schema():
-    """Reuse Doco's unpublished-by-default gate without enabling the storefront.
-
-    The owning historical patch commits. It belongs at this schema lifecycle
-    boundary and must never be called from a catalog request or receipt worker.
-    """
+    """Reuse Doco's unpublished-by-default gate without enabling the storefront."""
     import frappe
 
     field = frappe.get_meta("Item", cached=False).get_field("publish_on_web")
