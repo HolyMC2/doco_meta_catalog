@@ -29,7 +29,7 @@ class TestStockHookIsolation(unittest.TestCase):
         self.api.ValidationError = ValidationError
         self.api.PermissionError = CatalogPermissionError
         self.api.whitelist.return_value = lambda fn: fn
-        self.api.get_doc.return_value = SimpleNamespace(
+        self.api.get_cached_doc.return_value = SimpleNamespace(
             enabled=1, catalog_id="123", whatsapp_account="WA-1"
         )
         self.api.get_all.return_value = []
@@ -125,8 +125,9 @@ class TestStockHookIsolation(unittest.TestCase):
         self.api.log_error.assert_not_called()
 
     def test_disabled_binding_has_no_queue_or_recovery_side_effects(self):
-        self.api.get_doc.return_value.enabled = 0
+        self.api.get_cached_doc.return_value.enabled = 0
         self.call_stock_hook()
+        self.api.get_doc.assert_not_called()
         self.api.enqueue.assert_not_called()
         self.assertEqual(self.callbacks, [])
         self.api.get_all.assert_not_called()

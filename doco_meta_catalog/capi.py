@@ -13,8 +13,16 @@ from doco_meta_catalog.utils import assert_outbound_allowed
 _SETTINGS = "Meta Catalog Settings"
 
 
+def _settings():
+    try:
+        return frappe.get_cached_doc(_SETTINGS)
+    except Exception:
+        return None
+
+
 def _enabled() -> bool:
-    return bool(frappe.db.get_single_value(_SETTINGS, "capi_enabled"))
+    s = _settings()
+    return bool(s and s.get("capi_enabled"))
 
 
 
@@ -143,7 +151,8 @@ def on_sales_invoice_submit(doc, method=None):
     if click:
         action_source, messaging_channel = "business_messaging", "whatsapp"
     else:
-        action_source = (frappe.db.get_single_value(_SETTINGS, "capi_purchase_source") or "website")
+        s = _settings()
+        action_source = ((s.get("capi_purchase_source") if s else None) or "website")
         messaging_channel = None
     emit("Purchase", doc.name, user_data=user_data, custom_data=custom,
          action_source=action_source, messaging_channel=messaging_channel)

@@ -52,7 +52,7 @@ doc_events = {
 }
 
 scheduler_events = {
-    "cron": {"*/5 * * * *": ["doco_meta_catalog.publication.process_pending"]},
+    "cron": {"*/5 * * * *": ["doco_meta_catalog.publication.process_pending_job"]},
     "daily": [
         "doco_meta_catalog.sync.full_reconcile",
     ],

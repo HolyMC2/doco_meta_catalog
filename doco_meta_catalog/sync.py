@@ -27,7 +27,7 @@ _BATCH_CHUNK = 1000  # Meta items_batch hard limit ~5000; smaller keeps payload 
 
 def _get_settings():
     """Active settings, or None when the master gate is off / no catalog wired."""
-    s = frappe.get_doc(SETTINGS_DOCTYPE)
+    s = frappe.get_cached_doc(SETTINGS_DOCTYPE)
     if not s.enabled or not s.catalog_id:
         return None
     return s

@@ -497,6 +497,17 @@ def poll(name):
     frappe.db.commit()
 
 
+def process_pending_job():
+    """Scheduler entry: skip O(1) via cached settings when Meta Catalog is unconfigured."""
+    try:
+        s = frappe.get_cached_doc("Meta Catalog Settings")
+    except Exception:
+        return
+    if not cint(s.get("enabled")) and not (s.get("catalog_id") or "").strip():
+        return
+    process_pending()
+
+
 def process_pending():
     """Bounded recovery sweep; Unknown is visible and never an automatic resend."""
     _worker_only()
