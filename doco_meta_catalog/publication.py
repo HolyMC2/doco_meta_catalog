@@ -9,6 +9,7 @@ import frappe
 import requests
 from frappe.utils import cint, get_datetime, now_datetime
 
+from doco_meta_catalog import graph_version
 from doco_meta_catalog import publication_contract as contract
 from doco_meta_catalog.utils import assert_outbound_allowed
 
@@ -40,7 +41,7 @@ def scope(settings, *, lock=False):
     catalog = str(settings.catalog_id or "")
     if not re.fullmatch(r"[0-9]{1,40}", catalog):
         raise ValueError("catalog_id_invalid")
-    version = settings.graph_api_version or "v21.0"
+    version = settings.graph_api_version or graph_version.DEFAULT
     contract.graph_root(version)
     account_name = settings.whatsapp_account or ""
     account = None

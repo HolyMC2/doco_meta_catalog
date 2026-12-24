@@ -6,8 +6,9 @@
 # NameError on a sync branch is a price or a stock state that customers see and
 # nobody here does.
 #
-# The scope is deliberately small and honest, and there is NO test step. That is
-# not for lack of tests — all three (`test_inbound.py`, `test_sync.py`,
+# The scope is deliberately small and honest: the only test step is the Graph API
+# version's, which needs no bench and has to run on every land to warn in time.
+# That is not for lack of tests — all three (`test_inbound.py`, `test_sync.py`,
 # `test_wa_helpers.py`) already mock the Meta HTTP calls and would run on a
 # runner. They cannot be collected because the app hard-imports a sibling app at
 # module top:
@@ -84,6 +85,10 @@ jobs:
 
       - name: Byte-compile the app
         run: python -m compileall -q doco_meta_catalog
+
+      # Red when Meta is about to stop answering the version the catalog speaks.
+      - name: Graph API version
+        run: python -m unittest doco_meta_catalog.tests.test_graph_version
 
       # What the change adds stays free of slop: history in comments, long docstrings, new docs,
       # swallowed errors. The second command is the check's own tests.

@@ -113,7 +113,7 @@ A pricing rule ({0}) changes this price for some customers or quantities.,Una re
 {0} current prices in {1} ({2}). Keep one.,{0} precios vigentes en {1} ({2}). Deja uno.
 Turn the catalog on and set its Catalog ID first.,Primero activa el catálogo y pon su ID de catálogo.
 Catalog ID must be the numeric Meta catalog identifier.,El ID del catálogo debe ser el identificador numérico de Meta.
-Graph API version must look like v21.0.,La versión de Graph API debe verse como v21.0.
+Graph API version must look like {0}.,La versión de Graph API debe verse como {0}.
 Set the catalog currency before enabling the catalog.,Pon la moneda del catálogo antes de activarlo.
 The web shop {0} is turned off. Choose an enabled shop or leave it empty.,La tienda en línea {0} está apagada. Elige una tienda activa o déjalo vacío.
 "Product Page Address must look like https://mitienda.mx, without a path.","La dirección de página de producto debe verse como https://mitienda.mx, sin ruta."

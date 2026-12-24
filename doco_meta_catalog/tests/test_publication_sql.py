@@ -93,6 +93,33 @@ class TestPublicationSql(CatalogFixture, unittest.TestCase):
         self.assertEqual((row.state, row.poll_complete), ("Rejected", 1))
         self.assertIn(self.item.name, row.evidence)
 
+    def test_raising_an_ending_graph_version_keeps_what_was_published(self):
+        from doco_meta_catalog.patches import raise_ending_graph_version
+
+        frappe.db.set_single_value(
+            "Meta Catalog Settings", "graph_api_version", "v21.0"
+        )
+        name = self.queue()
+        self.submit(name)
+        raise_ending_graph_version.execute()
+        settings = frappe.get_doc("Meta Catalog Settings")
+        self.assertEqual(settings.graph_api_version, "v27.0")
+        self.assertIn(self.item.name, publication.known_items(settings))
+        finished = {
+            "data": [
+                {
+                    "handle": "batch-fixture",
+                    "status": "finished",
+                    "errors_total_count": 0,
+                }
+            ]
+        }
+        with patch.object(publication, "graph_request", return_value=(200, finished)):
+            publication.poll(name)
+        self.assertEqual(
+            frappe.get_doc(publication.DOCTYPE, name).state, "Processed"
+        )
+
     def test_unknown_fences_later_automatic_refresh_of_same_sku(self):
         first = self.queue()
         frappe.db.set_value(publication.DOCTYPE, first, "state", "Unknown")

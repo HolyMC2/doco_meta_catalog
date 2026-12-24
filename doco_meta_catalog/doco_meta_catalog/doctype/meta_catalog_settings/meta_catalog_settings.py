@@ -2,6 +2,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from doco_meta_catalog import graph_version
+
 
 class MetaCatalogSettings(Document):
     def validate(self):
@@ -13,9 +15,9 @@ class MetaCatalogSettings(Document):
         if self.catalog_id and not re.fullmatch(r"[0-9]{1,40}", str(self.catalog_id)):
             frappe.throw(_("Catalog ID must be the numeric Meta catalog identifier."))
         try:
-            graph_root(self.graph_api_version or "v21.0")
+            graph_root(self.graph_api_version or graph_version.DEFAULT)
         except ValueError:
-            frappe.throw(_("Graph API version must look like v21.0."))
+            frappe.throw(_("Graph API version must look like {0}.").format(graph_version.DEFAULT))
         if self.enabled and not self.default_currency:
             frappe.throw(_("Set the catalog currency before enabling the catalog."))
         if self.storefront and not frappe.db.get_value("Storefront Profile", self.storefront, "enabled"):
@@ -37,7 +39,7 @@ class MetaCatalogSettings(Document):
         return self.get_password("access_token", raise_exception=False)
 
     def get_graph_root(self):
-        return f"https://graph.facebook.com/{self.graph_api_version or 'v21.0'}"
+        return f"https://graph.facebook.com/{self.graph_api_version or graph_version.DEFAULT}"
 
     def get_capi_token(self):
         """Conversions API dataset token — SEPARATE from the catalog/WhatsApp token."""
