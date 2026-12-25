@@ -336,3 +336,91 @@ class TestPublicationSql(CatalogFixture, unittest.TestCase):
             _common, "_image_urls", return_value={settings.fallback_image_url: None}
         ):
             self.assertIsNone(sync._public_image({"image": ""}, settings, lock=True))
+
+    def test_retention_prunes_old_payloads_and_terminal_rows(self):
+        from doco_meta_catalog import retention
+        from doco_meta_catalog.doco_meta_catalog.doctype.meta_catalog_diagnostic.meta_catalog_diagnostic import (
+            MetaCatalogDiagnostic,
+        )
+        from doco_meta_catalog.doco_meta_catalog.doctype.meta_catalog_diagnostic_run.meta_catalog_diagnostic_run import (
+            MetaCatalogDiagnosticRun,
+        )
+        from doco_meta_catalog.doco_meta_catalog.doctype.meta_catalog_publication.meta_catalog_publication import (
+            MetaCatalogPublication,
+        )
+
+        old_proc = self.queue(request_id="ret-old-proc")
+        mid_proc = self.queue(request_id="ret-mid-proc")
+        fresh_proc = self.queue(request_id="ret-fresh-proc")
+        old_unknown = self.queue(request_id="ret-old-unknown")
+
+        old_ts = now_datetime() - timedelta(days=45)
+        mid_ts = now_datetime() - timedelta(days=10)
+        for name in (old_proc, mid_proc, fresh_proc):
+            frappe.db.set_value(publication.DOCTYPE, name, "state", "Processed")
+        frappe.db.set_value(publication.DOCTYPE, old_unknown, "state", "Unknown")
+
+        reconciled = publication.reconcile_unknown(
+            old_unknown, "ret-res-1", "Keep resolution target"
+        )["publication"]
+        frappe.db.set_value(publication.DOCTYPE, reconciled, "state", "Processed")
+
+        frappe.db.sql(
+            "UPDATE `tabMeta Catalog Publication` SET creation=%s WHERE name IN (%s, %s, %s)",
+            (old_ts, old_proc, old_unknown, reconciled),
+        )
+        frappe.db.sql(
+            "UPDATE `tabMeta Catalog Publication` SET creation=%s WHERE name=%s",
+            (mid_ts, mid_proc),
+        )
+        frappe.db.commit()
+
+        self.assertGreaterEqual(retention.prune_processed_request_bodies(days=7), 2)
+        self.assertIsNone(
+            frappe.db.get_value(publication.DOCTYPE, mid_proc, "request_body")
+        )
+        self.assertTrue(
+            frappe.db.get_value(publication.DOCTYPE, fresh_proc, "request_body")
+        )
+        self.assertTrue(
+            frappe.db.get_value(publication.DOCTYPE, old_unknown, "request_body")
+        )
+
+        self.assertGreaterEqual(MetaCatalogPublication.clear_old_logs(days=30), 1)
+        self.assertFalse(frappe.db.exists(publication.DOCTYPE, old_proc))
+        self.assertEqual(
+            frappe.db.count("Meta Catalog Publication Item", {"parent": old_proc}), 0
+        )
+        self.assertTrue(frappe.db.exists(publication.DOCTYPE, mid_proc))
+        self.assertTrue(frappe.db.exists(publication.DOCTYPE, fresh_proc))
+        self.assertTrue(frappe.db.exists(publication.DOCTYPE, old_unknown))
+        self.assertTrue(frappe.db.exists(publication.DOCTYPE, reconciled))
+
+        observed = {
+            "retailer_id": self.item.name,
+            "review_status": "approved",
+            "capability_to_review_status": [{"key": "WHATSAPP", "value": "APPROVED"}],
+        }
+        with patch.object(
+            publication, "graph_request", return_value=(200, {"data": [observed]})
+        ):
+            old_run = diagnostics.run_diagnostics()["diagnostic_run"]
+            fresh_run = diagnostics.run_diagnostics()["diagnostic_run"]
+
+        frappe.db.sql(
+            "UPDATE `tabMeta Catalog Diagnostic` SET creation=%s WHERE diagnostic_run=%s",
+            (old_ts, old_run),
+        )
+        frappe.db.sql(
+            "UPDATE `tabMeta Catalog Diagnostic Run` SET creation=%s WHERE name=%s",
+            (old_ts, old_run),
+        )
+        frappe.db.commit()
+
+        self.assertGreaterEqual(MetaCatalogDiagnostic.clear_old_logs(days=30), 1)
+        self.assertGreaterEqual(MetaCatalogDiagnosticRun.clear_old_logs(days=30), 1)
+        self.assertEqual(
+            frappe.db.count("Meta Catalog Diagnostic", {"diagnostic_run": old_run}), 0
+        )
+        self.assertFalse(frappe.db.exists(publication.RUN, old_run))
+        self.assertTrue(frappe.db.exists(publication.RUN, fresh_run))

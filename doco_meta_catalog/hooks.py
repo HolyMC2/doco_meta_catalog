@@ -55,6 +55,7 @@ scheduler_events = {
     "cron": {"*/5 * * * *": ["doco_meta_catalog.publication.process_pending_job"]},
     "daily": [
         "doco_meta_catalog.sync.full_reconcile",
+        "doco_meta_catalog.retention.cleanup_old_records",
     ],
     # Read-only: what Meta shows (review, visibility, channels) for the management page.
     "daily_long": [

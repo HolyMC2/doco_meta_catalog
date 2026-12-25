@@ -9,3 +9,10 @@ class MetaCatalogPublication(Document):
     def on_trash(self):
         import frappe
         frappe.throw("Publication evidence is retained.", frappe.PermissionError)
+
+    @staticmethod
+    def clear_old_logs(days: int = 30) -> int:
+        """Frappe Log Settings interface for pruning expired publications and their items."""
+        from doco_meta_catalog.retention import clear_old_publications
+
+        return clear_old_publications(days=days)

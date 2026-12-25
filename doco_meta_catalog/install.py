@@ -2,6 +2,7 @@
 
 
 _PERFORMANCE_INDEXES = (
+    ("Meta Catalog Publication", ("state", "creation")),
     ("Meta Catalog Publication", ("state", "reason_code", "creation")),
     ("Meta Catalog Publication", ("state", "poll_complete", "polled_at", "creation")),
     ("Meta Catalog Publication Resolution", ("scope_revision", "prior_publication", "next_publication")),
